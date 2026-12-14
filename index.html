@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数字通信误码率仿真 · BER Lab</title>
+<style>
+:root{--ink:#17283d;--muted:#52677c;--line:#dbe3eb;--a:#2456bd;--b:#bc4b20;--t:#e8f0ff}
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:var(--ink);font:15px/1.6 system-ui,"Microsoft Yahei",sans-serif}
+.wrap{max-width:1200px;margin:auto;padding:0 4%}header{background:#122537;color:white}
+nav,header div,header span,.bar,.actions,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+nav{padding:15px 0;width:100%;font-size:17px;font-weight:650;letter-spacing:.6px}
+nav small{font:12px monospace;color:#afeada}h1{font-size:clamp(25px,4vw,34px);margin:0;letter-spacing:-.6px}h2{font-size:17px;margin:0}
+.bar{margin:26px 0 20px}p{margin:5px 0;color:var(--muted)}small{font-size:13px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(260px,30%) minmax(0,1fr);gap:18px;align-items:start}
+section,form,details{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0;box-shadow:0 4px 12px #12253704}
+main{min-width:0;display:grid;gap:16px}form{display:grid;gap:15px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input,select,textarea,button,.btn{min-width:0;max-width:100%;border:1px solid #bfccda;border-radius:8px;background:white;padding:10px 12px;font:inherit;color:inherit;line-height:1.35}
+input,select,textarea{width:100%;margin-top:5px;font-size:15px}input[type=checkbox]{width:auto;accent-color:var(--a)}
+label{font-size:14px;font-weight:550;min-width:0}textarea{font:13px/1.45 monospace;resize:vertical}
+button,.btn{cursor:pointer;font-size:14px;font-weight:600}button:hover,.btn:hover{background:var(--t)}
+.primary{background:var(--a);color:white;border-color:var(--a)}.primary:hover{background:var(--ink)}
+button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus,select:focus,textarea:focus{outline:2px solid var(--a);outline-offset:2px}
+#metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#metrics div{background:var(--t);border-radius:12px;padding:15px;min-width:0}
+strong{display:block;font:600 clamp(17px,2.1vw,25px)/1.7 ui-monospace,Consolas,monospace;color:var(--a);overflow-wrap:anywhere}
+#plot svg{width:100%;display:block;margin:12px auto 0}#plot{font-size:13px;color:var(--muted)}
+#plot h2{color:var(--ink)}#plot b{color:var(--a)}#plot i{color:var(--b);font-style:normal;font-weight:bold}
+#note{background:var(--t);border-left:3px solid var(--a);padding:12px;margin-top:14px;font-size:14px;white-space:pre-line}
+#error:not(:empty){background:#fff0e6;color:#9c3618;border-radius:10px;padding:16px}#error:empty,section:empty,#metrics:empty,[hidden]{display:none}
+.scroll{overflow:auto;max-height:350px;margin-top:12px}table{border-collapse:collapse;width:100%;white-space:nowrap;font:14px/1.6 ui-monospace,Consolas,monospace}
+th,td{padding:9px;text-align:right;border-bottom:1px solid var(--line)}th{position:sticky;top:0;background:#f3f6fa}th:first-child,td:first-child{text-align:left}
+tbody tr:hover{background:var(--t)}summary{cursor:pointer;font-weight:600}details p{margin-top:12px}footer{padding:30px 0;color:var(--muted);font-size:13px}
+a{color:var(--a)}@media(max-width:790px){.layout{grid-template-columns:1fr}form,section,details{padding:14px}#metrics div{padding:9px}#metrics{gap:6px}.bar{margin-top:16px}#metrics small{font-size:12px}strong{font-size:16px}nav{font-size:15px}}
+</style>
+<header><div class="wrap"><nav><span><svg width="38" height="26" viewBox="0 0 38 26" fill="none" aria-hidden="true"><path d="M2 19H9V6H19V19H29V6H36" stroke="#86efd1" stroke-linejoin="round" stroke-linecap="round" stroke-width="3"/></svg> BER Lab</span><small>OFFLINE / 0.1.0</small></nav></div></header>
+<div class="wrap">
+<div class="bar"><div><h1>数字通信误码率仿真</h1><p>在相同平均比特能量下，对比理论曲线与随机试验。</p></div>
+<div class="actions"><button id="reset">恢复示例</button><button id="save" class="primary" disabled>下载 CSV ↓</button></div></div>
+<div class="layout">
+<form id="settings" novalidate>
+<h2>仿真参数</h2>
+<label>信道<select id="channel"><option value="awgn">AWGN · 加性高斯白噪声</option><option value="rayleigh">Rayleigh · 独立平坦衰落</option></select></label>
+<label>每点比特数<select id="bits"><option>10000</option><option selected>50000</option><option>200000</option></select></label>
+<label>随机种子<input id="seed" type="number" value="2026"></label>
+<label>读数位置 · Eᵦ/N₀ (dB)<select id="focus"></select></label>
+<button class="primary" type="submit">运行仿真</button>
+<small>每个信噪比、每组调制各运行一次。相同参数与种子可复现实验。</small>
+</form>
+<main>
+<div id="error" role="alert"></div>
+<div id="metrics" aria-live="polite"></div>
+<section id="visual"><div id="plot"></div><div id="note"></div></section>
+<section id="table"></section>
+<details><summary>计算方法与适用范围</summary><p>等概比特，相干判决，接收机已知信道。令 γ = 10^(dB/10)，BPSK 取 k=2，正交 BFSK 与 OOK 取 k=1。按平均比特能量比较时，后两者的判决距离相同，合并为一条曲线。</p>
+<p>AWGN 理论值为 Q(√(kγ))。Rayleigh 情况下功率增益 g 服从均值为 1 的指数分布，平均误码率为 (1−√(kγ/(2+kγ)))/2。</p>
+<p>试验直接抽取标准正态判决噪声 Z，若 Z &lt; −√(kγg) 则记一次错误。AWGN 取 g=1。未观察到错误时，显示单点单侧 95% 置信上限 1−0.05^(1/N)。</p></details>
+</main>
+</div>
+<footer><span>本机计算 · 无需联网</span><a href="https://github.com/fangteng0505/ber-lab">GitHub ↗</a></footer>
+</div>
+<script id="core">
+"use strict";
+function theory(k,db,channel) {
+  const v = k*10**(db/10);
+  if (channel === 'rayleigh') return 1/((2+v)*(1+Math.sqrt(v/(2+v))));
+  // Simpson integration of the normal tail over the displayed -4..12 dB range.
+  const x = Math.sqrt(v), h = (12-x)/512;
+  const density = t => Math.exp(-t*t/2)/Math.sqrt(2*Math.PI);
+  let sum = density(x)+density(12);
+  for (let j=1;j<512;j++) sum += (j%2?4:2)*density(x+j*h);
+  return sum*h/3;
+}
+function generator(seed) {
+  // Mulberry32 with open-interval uniforms so log(0) is impossible.
+  return function uniform() {
+    seed = (seed+0x6D2B79F5)|0;
+    let x = Math.imul(seed^(seed>>>15),seed|1);
+    x ^= x+Math.imul(x^(x>>>7),x|61);
+    return (((x^(x>>>14))>>>0)+0.5)/4294967296;
+  };
+}
+function upper95(n) { return -Math.expm1(Math.log(0.05)/n); }
+function sweep(channel,n,seed) {
+  if (!Number.isInteger(seed)||seed<0||seed>4294967295) throw Error('种子须为 0 至 4294967295 的整数。');
+  if (!['awgn','rayleigh'].includes(channel)||!Number.isInteger(n)||n<1||n>200000) throw Error('请检查信道与比特数。');
+  const rand = generator(seed), results = [];
+  for (let db=-4;db<=12;db+=2) {
+    for (const k of [2,1]) {
+      const v = k*10**(db/10);
+      let errors = 0;
+      for (let i=0;i<n;i++) {
+        const z = Math.sqrt(-2*Math.log(rand()))*Math.cos(2*Math.PI*rand());
+        const g = channel==='awgn' ? 1 : -Math.log(rand());
+        if (z < -Math.sqrt(v*g)) errors++;
+      }
+      results.push({db,k,errors,observed:errors/n,theory:theory(k,db,channel)});
+    }
+  }
+  return results;
+}
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const num = id => $(id).value.trim() === '' ? NaN : Number($(id).value);
+const fmt = x => Number(x.toPrecision(5)).toString();
+const A = 'var(--a)', B = 'var(--b)';
+function metrics(items) {
+  $('metrics').innerHTML = items.map(([label,value]) =>
+    '<div><small>'+label+'</small><strong>'+value+'</strong></div>').join('');
+}
+function table(title,rows) {
+  $('table').innerHTML = '<h2>'+title+'</h2><div class="scroll"><table>'+
+    rows.map((r,i) => {
+      const tag = i ? 'td' : 'th';
+      return '<tr>'+r.map(v=>'<'+tag+'>'+v+'</'+tag+'>').join('')+'</tr>';
+    }).join('')+'</table></div>';
+}
+function download(name,rows) {
+  const data = rows.map(row=>row.join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.download = name;
+  a.href = URL.createObjectURL(new Blob(['\ufeff',data],{type:'text/csv;charset=utf-8'}));
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function ticks(lo,hi,n) {
+  return Array.from({length:n+1},(_,i)=>lo+(hi-lo)*i/n);
+}
+// Series contain only generated numeric coordinates, never user-supplied markup.
+function chart(title,xt,yt,series,xf=fmt,yf=fmt) {
+  const narrow = window.innerWidth < 580;
+  const width = narrow ? 400 : 730, left = 78, right = width-36, bottom = 246;
+  const scale = (v,t,a,b)=>a+(v-t[0])/(t[t.length-1]-t[0])*(b-a);
+  const X = v=>scale(v,xt,left,right), Y = v=>scale(v,yt,bottom,20);
+  const label = (x,y,v,anchor='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" fill="#52677c">'+v+'</text>';
+  const line = (a,b,c,d)=>'<path d="M'+a+' '+b+'L'+c+' '+d+'" stroke="#dbe3eb"/>';
+  let svg = '<svg role="img" aria-label="'+title+'" viewBox="0 0 '+width+' 285" font-family="monospace" font-size="13">';
+  for (const [i,v] of xt.entries()) {
+    svg += line(X(v),20,X(v),bottom);
+    if (!narrow || xt.length<=5 || i%2===0) svg += label(X(v),269,xf(v));
+  }
+  for (const v of yt) svg += line(left,Y(v),right,Y(v))+label(left-10,Y(v)+4,yf(v),'end');
+  for (const {data,color=A,points=false,dash=false} of series) {
+    if (points) {
+      for (const [x,y,limit] of data) {
+        const p=X(x), q=Y(y);
+        svg += limit ? '<path d="M'+(p-5)+' '+(q-4)+'h10l-5 9Z" fill="'+color+'"/>' :
+          '<circle cx="'+p+'" cy="'+q+'" r="4" fill="white" stroke="'+color+'" stroke-width="2"/>';
+      }
+    } else {
+      svg += '<polyline fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round" '+
+        (dash?'stroke-dasharray="5 4" ':'')+'points="'+data.map(([x,y])=>X(x)+','+Y(y)).join(' ')+'"/>';
+    }
+  }
+  return svg+'</svg>';
+}
+function invalidate(message) {
+  $('save').disabled = true;
+  $('visual').hidden = true;
+  for (const id of ['metrics','table','plot','note']) $(id).replaceChildren();
+  $('error').textContent = message;
+}
+function run() {
+  invalidate('');
+  try {
+    const rows = calculate();
+    $('visual').hidden = false;
+    if (rows) {
+      $('save').onclick = ()=>download('ber-lab.csv',rows);
+      $('save').disabled = false;
+    }
+  } catch (e) { invalidate(e.message); }
+}
+$('settings').onsubmit = e=>{e.preventDefault(); run();};
+$('settings').oninput = ()=>invalidate('参数已修改，请重新计算。');
+$('reset').onclick = ()=>{$('settings').reset(); init(); run();};
+let cached;
+function init() {
+  $('focus').innerHTML = ticks(-4,12,8).map(db=>'<option>'+db+'</option>').join('');
+  $('focus').value = '6';
+}
+$('settings').onchange = run;
+function calculate() {
+  const channel = $('channel').value, n = num('bits'), seed = num('seed'), focus = num('focus');
+  const key = [channel,n,seed].join('/');
+  if (cached?.key !== key) cached = {key,rows:sweep(channel,n,seed)};
+  const rows = cached.rows;
+  const [psk,other] = rows.filter(r=>r.db===focus);
+  const sci = v=>v.toExponential(3);
+  const value = r=>r.errors?sci(r.observed):'≤'+sci(upper95(n));
+  metrics([['Eᵦ/N₀',focus+' dB'],['BPSK 仿真',value(psk)],['BFSK / OOK',value(other)]]);
+  const low = Math.floor(Math.log10(Math.min(...rows.map(r=>r.theory))));
+  const lines = [];
+  for (const k of [2,1]) {
+    const color = k===2?A:B;
+    lines.push({color,data:ticks(-4,12,128).map(x=>[x,Math.log10(theory(k,x,channel))])});
+    lines.push({color,points:true,data:rows.filter(r=>r.k===k).map(r=>[r.db,Math.log10(r.observed||upper95(n)),!r.errors])});
+  }
+  $('plot').innerHTML = '<h2>误码率 BER · 对数坐标</h2><b>━ BPSK</b>　<i>━ BFSK / OOK</i>　○ 仿真　▼ 上限'+
+    chart('BER 随平均比特信噪比变化',ticks(-4,12,8),ticks(low,0,-low),lines,fmt,y=>'1e'+y)+'<center>平均 Eᵦ/N₀ (dB)</center>';
+  $('note').textContent = focus+' dB 下，BPSK 出错 '+psk.errors+' 次，BFSK / OOK 出错 '+other.errors+' 次。▼ 与 ≤ 表示零次误码时的单侧 95% 上限。';
+  const mode = k=>k===2?'BPSK':'BFSK/OOK';
+  table('逐点结果',[['dB','调制','理论 BER','误码数','仿真 / 上限'],...rows.map(r=>[r.db,mode(r.k),sci(r.theory),r.errors,value(r)])]);
+  return [['channel','seed','eb_n0_db','modulation','bits','errors','observed_fraction','zero_error_upper95','theory'],
+    ...rows.map(r=>[channel,seed,r.db,mode(r.k),n,r.errors,r.observed,r.errors?'':upper95(n),r.theory])];
+}
+init();
+run();
+</script>
+</html>
