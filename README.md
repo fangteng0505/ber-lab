@@ -1,12 +1,14 @@
 # BER Lab · 数字通信误码率仿真
 
+**[在线使用 / Open in browser](https://fangteng0505.github.io/ber-lab/)** · 无需安装，计算在本机浏览器完成。
+
 [![Tests](https://github.com/fangteng0505/ber-lab/actions/workflows/check.yml/badge.svg)](https://github.com/fangteng0505/ber-lab/actions/workflows/check.yml) · [下载离线版 / Download HTML](https://github.com/fangteng0505/ber-lab/releases/latest/download/ber-lab.html) · [MIT](LICENSE)
 
 Compare coherent binary signaling over AWGN and independent Rayleigh fading. The seeded simulation samples the decision statistic directly. Zero-error trials report an exact one-sided 95% upper bound.
 
 ## 快速开始
 
-在相同平均比特能量下，对比理论曲线与随机试验。 下载上方 HTML 文件，用现代浏览器直接打开。也可以下载本仓库并双击 `index.html`。无需安装依赖或启动服务器。数据与计算都留在浏览器中。
+在相同平均比特能量下，对比理论曲线与随机试验。 点击上方在线入口，或下载 HTML 文件，用现代浏览器直接打开。也可以下载本仓库并双击 `index.html`。无需安装依赖或启动服务器。数据与计算都留在浏览器中。
 
 选择 AWGN，读数位置设为 0 dB。理论 BPSK 误码率约为 0.07865。切换到 Rayleigh 后，同一位置约为 0.14645。保持种子不变，将每点比特数从 1 万改为 20 万，比较高信噪比时的统计上限。
 
@@ -22,7 +24,7 @@ AWGN 理论值为 Q(√(kγ))。Rayleigh 情况下功率增益 g 服从均值为
 
 ## Development
 
-Open `index.html` in a modern browser. The interface is in Simplified Chinese. There are no build steps, CDNs or runtime dependencies. Use Node.js 22+ for tests.
+Use the [live app](https://fangteng0505.github.io/ber-lab/) or open `index.html` in a modern browser. The interface is in Simplified Chinese. There are no build steps, CDNs or runtime dependencies. Use Node.js 22+ for tests.
 
 ```sh
 node --test test.mjs
